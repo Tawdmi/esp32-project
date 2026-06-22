@@ -98,67 +98,6 @@ Luân phiên hiển thị 4 chế độ:
 - [x] **Điều chỉnh độ sáng qua Web** (10-100%)
 - [x] **Chế độ ngủ thông minh** (hẹn giờ tắt/giảm sáng)
 
-## 📋 TODO - Tính Năng Sắp Triển Khai
-
-### Cải Thiện Kết Nối WiFi
-
-- [x] **Retry Connect WiFi** (v2.0.x): Tự động thử kết nối lại WiFi khi mất kết nối hoặc kết nối thất bại, hiện tại phải nhấn phím reset để kết nối lại.
-- [x] **WiFi Captive Portal** (v2.1.x): Tự động chuyển hướng đến trang cấu hình khi kết nối AP mode (không cần nhập địa chỉ IP thủ công)
-- [x] **Danh sách WiFi** (v2.1.x): Hiển thị danh sách các mạng WiFi khả dụng trong trang web cấu hình để dễ dàng chọn
-
-### Điều Chỉnh Hiển Thị
-
-- [x] **Điều chỉnh độ sáng runtime** (v2.2.0): Cho phép thay đổi độ sáng LED Matrix qua giao diện web mà không cần upload lại code
-- [x] **Chế độ ngủ thông minh** (v2.2.0):
-  - Cấu hình giờ ngủ và giờ thức (ví dụ: 23:00 - 06:00)
-  - Tùy chọn giảm độ sáng hoặc tắt hoàn toàn màn hình trong giờ ngủ
-  - Tự động bật lại màn hình khi đến giờ thức
-- [ ] **Hiển thị ngày đặc biệt** (v2.3.x):
-  - Hiển thị ngày lễ đặc biệt (như Tết, Giáng sinh, v.v.)
-- [ ] **Hiển thị ngày tốt xấu** (v2.3.x):
-  - Hiển thị ngày tốt xấu dựa trên ngày âm lịch
-- [ ] **Hiển thị ngày sinh nhật** (v2.3.x):
-  - Hiển thị ngày sinh nhật của bạn, bạn bè, nyc
-- [ ] **Lưu trữ và hiển thị log** (v2.4.x):
-  - Lưu trữ log vào database
-  - Hiển thị log qua giao diện web các thông tin: nhiệt độ, độ ẩm của ngày nào đó đã lưu.
-
-### Tích Hợp Module Âm Thanh
-
-- [ ] **Hẹn giờ báo thức** (v2.5.x):
-  - Cấu hình nhiều báo thức qua giao diện web
-  - Chọn nhạc chuông báo thức
-  - Tùy chọn lặp lại theo ngày trong tuần
-  - Hiển thị biểu tượng báo thức trên màn hình LED
-- [ ] **Loa Bluetooth** (v2.5.x):
-  - Biến đồng hồ thành loa Bluetooth
-  - Kết nối với điện thoại để phát nhạc
-  - Hiển thị tên bài hát đang phát trên màn hình LED (nếu có metadata)
-  - Điều khiển âm lượng qua giao diện web hoặc nút bấm
-
-### Tích hợp module tùy chọn (có thể có hoặc không)
-
-- [x] **Module thời gian thực DS1302** (v2.1.0)
-- [x] **Cảm biến nhiệt độ, độ ẩm AHT10** (v2.1.0)
-- [ ] **Cảm biến chất lượng không khí BME680** (v2.6.x):
-  - Hiển thị chất lượng không khí trên màn hình LED
-- [ ] **Cảm biến ánh sáng BH1750** (v2.6.x):
-  - Tự động điều chỉnh độ sáng LED Matrix theo ánh sáng môi trường
-- [ ] **Module ESP-NOW** (v2.6.x):
-  - Giao tiếp với các ESP32 khác để chia sẻ dữ liệu với các module khác.
-- [ ] **Module radar** (v2.7.x):
-  - Phát hiện chuyển động, người, vật thể đến gần để điều chỉnh độ sáng cho phù hợp.
-- [ ] **Module GPS** (v2.7.x):
-  - Lấy tọa độ GPS để hiển thị thời tiết hiện tại mà không cần phải config thủ công (điện thoại có thể được nhưng chỉ hỗ trợ web có SSL (HTTPS).
-- [ ] **Làm MCP cho AI** (v3.x.x):
-  - làm MCP cho AI (model context protocol)
-
-### Tích hợp xiaozhi (dùng Esp32-s3)
-
-- [ ] **Tích hợp xiaozhi** (v4.x.x):
-  - Tích hợp xiaozhi vào esp32-s3 để làm chatbot âm thanh
-  - Điều khiển thiết bị thông qua giọng nói
-
 ## 🛠️ Yêu Cầu Phần Cứng
 
 Danh sách linh kiện - phần cứng sử dụng: [Google Sheet](https://docs.google.com/spreadsheets/d/1swM3OM9-xU4paUzBfFUdlDwbnLg4lPnLfiZTFbzTzyY/edit?usp=sharing)
@@ -247,7 +186,7 @@ brew install platformio
 ### 2. Clone Dự Án
 
 ```bash
-git clone https://github.com/mvtcode/esp32-project.git
+git clone https://github.com/Tawdmi/esp32-project.git
 cd esp32-project
 git checkout clock
 ```
@@ -311,9 +250,6 @@ pio device monitor
 
 3. **Kết nối WiFi từ điện thoại/máy tính**:
    - Tên WiFi: `Clock-2026`
-   - Không cần mật khẩu
-
-   ![](connect-wifi.jpg)
 
 4. **Mở trình duyệt và truy cập**:
 
@@ -362,7 +298,7 @@ Nếu bạn muốn đổi WiFi hoặc cấu hình lại:
 3. Làm lại các bước cấu hình như lần đầu
 
 > [!NOTE]
-> Nút BOOT là nút có sẵn trên board ESP32, thường được dùng để upload code. Nhấn một lần là đủ để kích hoạt reset.
+> Nút BOOT là nút có sẵn trên board ESP32, thường được dùng để upload code.
 
 ## 📂 Cấu Trúc Dự Án
 
@@ -464,7 +400,6 @@ const unsigned long weatherUpdateInterval = 600000; // 10 phút (ms)
 ### Nút Reset không hoạt động
 
 - ✅ Sử dụng nút BOOT có sẵn trên board ESP32 (không cần nút ngoài)
-- ✅ Nhấn một lần rõ ràng (có debounce 1 giây)
 - ✅ Xem Serial Monitor để kiểm tra log reset
 
 ### Chế độ ngủ không hoạt động
@@ -474,41 +409,6 @@ const unsigned long weatherUpdateInterval = 600000; // 10 phút (ms)
 - ✅ Kiểm tra giờ hiện tại có nằm trong khoảng thời gian ngủ không
 - ✅ Verify cấu hình đã được lưu vào NVS (xem log khi boot)
 
-## 📝 Lịch Sử Phiên Bản
-
-### v2.2.0 (2026-02-08)
-
-- ✨ **Điều chỉnh độ sáng qua Web**: Slider 10-100% để điều chỉnh độ sáng màn hình
-- ✨ **Chế độ ngủ thông minh**:
-  - Bật/tắt chế độ ngủ
-  - Cấu hình giờ ngủ và giờ thức (hỗ trợ qua đêm)
-  - Tùy chọn độ sáng khi ngủ hoặc tắt màn hình hoàn toàn (0%)
-- 🐛 Sửa lỗi brightness không được apply khi tắt sleep mode
-- 📊 Thêm logging chi tiết cho toàn bộ flow config (web → API → NVS → runtime)
-
-### v2.1.0 (2026-02-07)
-
-- ✨ Tích hợp cảm biến **AHT10** đo môi trường trong nhà.
-- ✨ Tích hợp module **DS1302 RTC** backup thời gian thực.
-- ✨ Chuyển sang kiến trúc **Multitasking (FreeRTOS)**: Fix hoàn toàn lỗi nháy màn hình.
-- 🎨 Thay đổi giao diện: Sử dụng biểu tượng **Tree (🌲)** và **Home (🏠)**.
-- 🎨 Tối ưu hiển thị số và dấu chấm thập phân.
-- ⚙️ Thêm timeout cho NTP sync để tránh treo máy khi khởi động.
-
-### v2.0.0 (2026-01-18)
-
-- ✨ Thêm chế độ AP Mode để cấu hình WiFi qua web
-- ✨ Thêm hiển thị thông tin thời tiết
-- ✨ Thêm hiển thị âm lịch
-- ✨ Thêm nút reset phần cứng
-- ✨ Lưu cấu hình vào NVS
-- 🎨 Cải thiện hiệu ứng gradient
-- 🎨 Thêm hiệu ứng chuyển động cho dấu hai chấm
-- 🐛 Sửa lỗi hiển thị chữ "CNhật" với ký tự đặc biệt
-
-### v1.0.0
-
-- 🎉 Phiên bản đầu tiên với chức năng đồng hồ cơ bản
 
 ## 🤝 Đóng Góp
 
@@ -517,11 +417,6 @@ Mọi đóng góp đều được chào đón! Hãy tạo Pull Request hoặc m�
 ## 📄 License
 
 MIT License - Tự do sử dụng và chỉnh sửa cho mục đích cá nhân và thương mại.
-
-## 👨‍💻 Tác Giả
-
-**Power by [Mạc Tân](https://www.facebook.com/mvt.hp.star/)** | Mobile: [0964 335 688](tel:0964335688)
-
 ---
 
 ⭐ Nếu dự án này hữu ích, hãy cho một star trên GitHub!
