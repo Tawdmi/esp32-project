@@ -6,11 +6,6 @@
 ![Platform](https://img.shields.io/badge/platform-ESP32-green)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
-## 🎬 Demo
-
-Video demo trên tiktok:
-[https://vt.tiktok.com/ZSaMTVyBm/
-![Tiktok](video-thumb.jpg)](https://vt.tiktok.com/ZSaMTVyBm/)
 
 ## ✨ Tính Năng
 
