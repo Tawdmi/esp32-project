@@ -186,7 +186,6 @@ brew install platformio
 ```bash
 git clone https://github.com/Tawdmi/esp32-project.git
 cd esp32-project
-git checkout clock
 ```
 
 ### 3. Cài Đặt Dependencies
