@@ -7,7 +7,7 @@
 void initRTC();
 
 // Sync RTC time from NTP
-void syncRTCFromNTP(const struct tm& timeinfo);
+bool syncRTCFromNTP(const struct tm& timeinfo);
 
 // Get time from RTC (fallback when WiFi is down)
 bool getRTCTime(struct tm& timeinfo);

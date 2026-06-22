@@ -25,4 +25,6 @@ void weatherUpdateTask(void* parameter);
 // Cleanup weather resources
 void cleanupWeather();
 
+bool isWeatherStarted();
+
 #endif

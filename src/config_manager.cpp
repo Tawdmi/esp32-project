@@ -1,5 +1,6 @@
 #include "config_manager.h"
 #include <Preferences.h>
+#include <math.h>
 
 Preferences preferences;
 
@@ -100,24 +101,62 @@ void clearConfig() {
 }
 
 bool isConfigValid(const ConfigData &config) {
-  // Check if SSID is not empty
-  if (strlen(config.ssid) == 0) {
-    return false;
-  }
-  
-  // Check if coordinates are valid (not zero)
-  if (config.latitude == 0.0 && config.longitude == 0.0) {
-    return false;
-  }
-  
-  // Check if coordinates are in valid range
-  if (config.latitude < -90.0 || config.latitude > 90.0) {
-    return false;
-  }
-  
-  if (config.longitude < -180.0 || config.longitude > 180.0) {
-    return false;
-  }
-  
-  return true;
+    size_t ssidLen = strlen(config.ssid);
+    size_t passLen = strlen(config.password);
+
+    // SSID WiFi thực tế tối đa 32 ký tự
+    if (ssidLen == 0 || ssidLen > 32) {
+        Serial.println("Invalid config: SSID length invalid");
+        return false;
+    }
+
+    // WPA/WPA2 password tối đa 63 ký tự
+    if (passLen > 63) {
+        Serial.println("Invalid config: password too long");
+        return false;
+    }
+
+    if (!isfinite(config.latitude) || !isfinite(config.longitude)) {
+        Serial.println("Invalid config: coordinates not finite");
+        return false;
+    }
+
+    if (config.latitude < -90.0 || config.latitude > 90.0) {
+        Serial.println("Invalid config: latitude out of range");
+        return false;
+    }
+
+    if (config.longitude < -180.0 || config.longitude > 180.0) {
+        Serial.println("Invalid config: longitude out of range");
+        return false;
+    }
+
+    // Không bắt buộc chặn 0/0 nếu người dùng thật sự ở gần đó,
+    // nhưng với app này có thể coi 0/0 là chưa cấu hình.
+    if (config.latitude == 0.0 && config.longitude == 0.0) {
+        Serial.println("Invalid config: coordinates are 0,0");
+        return false;
+    }
+
+    if (config.brightness < 1 || config.brightness > 100) {
+        Serial.println("Invalid config: brightness must be 1-100");
+        return false;
+    }
+
+    if (config.sleepStartMinute > 1439) {
+        Serial.println("Invalid config: sleepStartMinute out of range");
+        return false;
+    }
+
+    if (config.sleepEndMinute > 1439) {
+        Serial.println("Invalid config: sleepEndMinute out of range");
+        return false;
+    }
+
+    if (config.sleepBrightness > 100) {
+        Serial.println("Invalid config: sleepBrightness must be 0-100");
+        return false;
+    }
+
+    return true;
 }

@@ -9,9 +9,35 @@
 MatrixPanel_I2S_DMA *dma_display = nullptr;
 uint8_t globalHue = 0;
 
+// Forward declaration.
+// display.h also should declare this because main.cpp uses it.
+void commitDisplayFrame();
+
 // Initialize LED Matrix display with HUB75 configuration
 void initDisplay() {
   HUB75_I2S_CFG mxconfig(PANEL_RES_X, PANEL_RES_Y, PANEL_CHAIN);
+
+  // Enable double buffer to avoid visible clear/draw flicker.
+  // With double buffer:
+  // - clearScreen() and drawing happen on the hidden buffer.
+  // - commitDisplayFrame() flips the finished frame to the visible buffer.
+  mxconfig.double_buff = true;
+
+  // Higher refresh rate to reduce visible scan/flicker.
+  mxconfig.min_refresh_rate = 120;
+
+  // Stable I2S speed for most P5 64x32 panels.
+  // If your installed HUB75 library does not support HZ_10M, comment this line.
+  mxconfig.i2sspeed = HUB75_I2S_CFG::HZ_10M;
+
+  // Clock phase depends on the specific HUB75 panel.
+  // Start with false because your previous file had a final override to false.
+  // If the panel shows wrong pixels/colors, change this to true and test again.
+  mxconfig.clkphase = false;
+
+  // Reduce row ghosting/flicker.
+  mxconfig.latch_blanking = 2;
+
   mxconfig.gpio.r1 = 25;
   mxconfig.gpio.g1 = 26;
   mxconfig.gpio.b1 = 27;
@@ -27,18 +53,29 @@ void initDisplay() {
   mxconfig.gpio.oe = 15;
 
   dma_display = new MatrixPanel_I2S_DMA(mxconfig);
+
   if (!dma_display->begin()) {
     Serial.println("Failed to initialize DMA Display!");
+    return;
   }
-  // Set temporary brightness during boot (will be overridden by config)
-  dma_display->setBrightness8(50);  // Temporary low brightness
+
+  // Set temporary brightness during boot. This will be overridden by config later.
+  dma_display->setBrightness8(50);
+
+  // Draw boot screen on hidden buffer.
   dma_display->clearScreen();
 
+  dma_display->setTextSize(1);
   dma_display->setCursor(2, 8);
   dma_display->setTextColor(dma_display->color565(255, 0, 0));
   dma_display->print("BOOTING...");
+
   dma_display->setCursor(6, 20);
   dma_display->print("v 2.2.0");
+
+  // Push the completed boot frame to the visible buffer.
+  commitDisplayFrame();
+
   delay(500);
 }
 
@@ -117,19 +154,19 @@ void drawACircumflexDotBelow(int16_t x, int16_t y, uint16_t color) {
 // Draw outdoor weather icon (tree - 5x9 pixels)
 void drawOutdoorIcon(int16_t x, int16_t y, uint16_t color) {
   // Tree top (triangle shape)
-  dma_display->drawPixel(x + 3, y - 1, color);      // Peak
-  dma_display->drawPixel(x + 2, y, color);  // Second row
+  dma_display->drawPixel(x + 3, y - 1, color); // Peak
+  dma_display->drawPixel(x + 2, y, color);     // Second row
   dma_display->drawPixel(x + 4, y, color);
 
-  dma_display->drawPixel(x + 1, y + 1, color);  // third row
+  dma_display->drawPixel(x + 1, y + 1, color); // Third row
   dma_display->drawPixel(x + 5, y + 1, color);
 
   dma_display->drawLine(x, y + 2, x + 6, y + 2, color); // Fourth row
 
-  dma_display->drawPixel(x + 2, y + 3, color);  // Fifth row
+  dma_display->drawPixel(x + 2, y + 3, color); // Fifth row
   dma_display->drawPixel(x + 4, y + 3, color);
 
-  dma_display->drawPixel(x + 1, y + 4, color);  // Six`th row
+  dma_display->drawPixel(x + 1, y + 4, color); // Sixth row
   dma_display->drawPixel(x + 5, y + 4, color);
 
   dma_display->drawLine(x, y + 5, x + 6, y + 5, color); // Seventh row
@@ -140,33 +177,50 @@ void drawOutdoorIcon(int16_t x, int16_t y, uint16_t color) {
 // Draw indoor icon (home - 5x6 pixels)
 void drawIndoorIcon(int16_t x, int16_t y, uint16_t color) {
   // Roof (triangle)
-  dma_display->drawPixel(x + 3, y, color);      // Top peak
-  dma_display->drawPixel(x + 2, y + 1, color);  // Left slope
-  dma_display->drawPixel(x + 4, y + 1, color);  // Right slope
-  dma_display->drawPixel(x + 1, y + 2, color);      // Left base
-  dma_display->drawPixel(x + 5, y + 2, color);  // Right base
+  dma_display->drawPixel(x + 3, y, color);     // Top peak
+  dma_display->drawPixel(x + 2, y + 1, color); // Left slope
+  dma_display->drawPixel(x + 4, y + 1, color); // Right slope
+  dma_display->drawPixel(x + 1, y + 2, color); // Left base
+  dma_display->drawPixel(x + 5, y + 2, color); // Right base
 
-  dma_display->drawPixel(x, y + 3, color);  // 
-  dma_display->drawPixel(x + 6, y + 3, color);  // 
-  
+  dma_display->drawPixel(x, y + 3, color);
+  dma_display->drawPixel(x + 6, y + 3, color);
+
   // House body (square)
-  // dma_display->drawLine(x, y + 3, x + 6, y + 3, color);      // line Top
-  dma_display->drawLine(x + 1, y + 3, x + 1, y + 6, color);      // Left wall
+  dma_display->drawLine(x + 1, y + 3, x + 1, y + 6, color); // Left wall
   dma_display->drawLine(x + 5, y + 3, x + 5, y + 6, color); // Right wall
-  dma_display->drawLine(x + 1, y + 6, x + 5, y + 6, color);  // Bottom
-  
+  dma_display->drawLine(x + 1, y + 6, x + 5, y + 6, color); // Bottom
+
   // Door
   dma_display->drawPixel(x + 3, y + 5, color);
   dma_display->drawPixel(x + 3, y + 6, color);
 }
 
-// Set display brightness (10-100%)
+// Set display brightness 0-100%, 0 = off
 void setDisplayBrightness(uint8_t brightness) {
-  // Constrain brightness to valid range
-  if (brightness < 10) brightness = 10;
-  if (brightness > 100) brightness = 100;
-  
-  // Convert percentage (10-100) to HUB75 scale (0-255)
+  if (dma_display == nullptr) {
+    return;
+  }
+
+  if (brightness == 0) {
+    dma_display->setBrightness8(0);
+    return;
+  }
+
+  if (brightness > 100) {
+    brightness = 100;
+  }
+
   uint8_t value = (brightness * 255) / 100;
   dma_display->setBrightness8(value);
+}
+
+// Push completed hidden buffer to visible LED matrix.
+// Call this only after a full frame has been drawn.
+void commitDisplayFrame() {
+  if (dma_display == nullptr) {
+    return;
+  }
+
+  dma_display->flipDMABuffer();
 }

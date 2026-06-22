@@ -2,8 +2,11 @@
 #define WIFI_MANAGER_H
 
 #include "config_manager.h"
+#include <Arduino.h>
 
-// Connect to WiFi using stored configuration with retry mechanism
-void connectWiFi(const ConfigData& config);
+void beginWiFi(const ConfigData& config);
+void handleWiFiReconnect(const ConfigData& config);
+bool isWiFiConnected();
+void setupNtpTime();
 
 #endif

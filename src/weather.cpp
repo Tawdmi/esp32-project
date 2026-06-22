@@ -91,39 +91,62 @@ void weatherUpdateTask(void *parameter) {
 
 // Initialize weather system with API URL
 void initWeather(const String& apiUrl) {
-  weatherApiUrl = apiUrl;
+    weatherApiUrl = apiUrl;
 
-  // Create mutex for thread-safe weather data access
-  weatherMutex = xSemaphoreCreateMutex();
-  if (weatherMutex == NULL) {
-    Serial.println("Failed to create weather mutex!");
-    return;
-  }
+    if (weatherMutex == NULL) {
+        weatherMutex = xSemaphoreCreateMutex();
 
-  // Create weather update task on Core 0 (main loop runs on Core 1)
-  if (WiFi.status() == WL_CONNECTED) {
-    xTaskCreatePinnedToCore(weatherUpdateTask, // Task function
-                            "WeatherTask",     // Task name
-                            8192,              // Stack size (bytes)
-                            NULL,              // Task parameter
-                            1,                 // Priority (lower than default)
-                            &weatherTaskHandle, // Task handle
-                            0                   // Core 0
+        if (weatherMutex == NULL) {
+            Serial.println("Failed to create weather mutex!");
+            return;
+        }
+    }
+
+    if (weatherTaskHandle != NULL) {
+        return; // Đã chạy rồi, không tạo task lần 2
+    }
+
+    if (WiFi.status() != WL_CONNECTED) {
+        Serial.println("WiFi not connected, weather task not started yet");
+        return;
+    }
+
+    BaseType_t result = xTaskCreatePinnedToCore(
+        weatherUpdateTask,
+        "WeatherTask",
+        8192,
+        NULL,
+        1,
+        &weatherTaskHandle,
+        0
     );
-    Serial.println("Weather task created successfully");
-  }
+
+    if (result == pdPASS) {
+        Serial.println("Weather task created successfully");
+    } else {
+        Serial.println("Failed to create weather task!");
+        weatherTaskHandle = NULL;
+    }
 }
 
 // Get current weather data (thread-safe)
 bool getWeatherData(float& temp, int& hum) {
-  if (xSemaphoreTake(weatherMutex, 10 / portTICK_PERIOD_MS) == pdTRUE) {
-    bool hasData = hasWeatherData;
-    temp = temperature;
-    hum = humidity;
-    xSemaphoreGive(weatherMutex);
-    return hasData;
-  }
-  return false;
+    temp = 0.0;
+    hum = 0;
+
+    if (weatherMutex == NULL) {
+        return false;
+    }
+
+    if (xSemaphoreTake(weatherMutex, 10 / portTICK_PERIOD_MS) == pdTRUE) {
+        bool hasData = hasWeatherData;
+        temp = temperature;
+        hum = humidity;
+        xSemaphoreGive(weatherMutex);
+        return hasData;
+    }
+
+    return false;
 }
 
 // Cleanup weather resources
@@ -137,4 +160,8 @@ void cleanupWeather() {
     vSemaphoreDelete(weatherMutex);
     weatherMutex = NULL;
   }
+}
+
+bool isWeatherStarted() {
+    return weatherTaskHandle != NULL;
 }

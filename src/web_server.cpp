@@ -3,9 +3,11 @@
 #include <DNSServer.h>
 #include <SPIFFS.h>
 #include <WiFi.h>
+#include <Ticker.h>
 
 AsyncWebServer *server = nullptr;
 DNSServer dnsServer;
+Ticker restartTicker;
 
 // Global variables for async WiFi scan
 volatile bool scanInProgress = false;
@@ -33,19 +35,23 @@ void setupAPMode() {
 
   // Start AP with better compatibility settings
   // Parameters: SSID, password, channel, hidden, max_connection
-  bool result = WiFi.softAP("Clock-2026", // SSID
-                            "",           // No password (empty string)
-                            1,            // Channel 1 (most compatible)
-                            false,        // Not hidden
-                            4             // Max 4 connections
-  );
+String apSsid = "Clock-2026";
+String apPass = "clock" + String((uint32_t)ESP.getEfuseMac(), HEX);
+
+bool result = WiFi.softAP(
+    apSsid.c_str(),
+    apPass.c_str(),
+    1,
+    false,
+    4
+);
 
   if (result) {
     IPAddress IP = WiFi.softAPIP();
     Serial.print("AP IP address: ");
     Serial.println(IP);
-    Serial.println("SSID: Clock-2026");
-    Serial.println("Password: (none)");
+Serial.println("SSID: " + apSsid);
+Serial.println("Password: " + apPass);
     Serial.println("Channel: 1");
     Serial.println("Gateway: " + gateway.toString());
     Serial.println("Subnet: " + subnet.toString());
@@ -115,60 +121,29 @@ void setupWebServer() {
   server = new AsyncWebServer(80);
 
   // Serve the configuration page at root
-  server->on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+server->on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     Serial.println("HTTP GET / - Serving index.html");
 
-    // Read file content
-    File file = SPIFFS.open("/index.html", "r");
-    if (!file) {
-      Serial.println("ERROR: Failed to open /index.html");
+    if (!SPIFFS.exists("/index.html")) {
+        const char *errorHtml =
+            "<!DOCTYPE html><html lang='vi'><head><meta charset='UTF-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1.0'>"
+            "<title>Lỗi - ESP32 Clock</title></head><body>"
+            "<h1>Chưa upload giao diện web</h1>"
+            "<p>Vui lòng chạy:</p>"
+            "<pre>pio run --target uploadfs</pre>"
+            "</body></html>";
 
-      // Send user-friendly HTML error message
-      String errorHtml =
-          "<!DOCTYPE html><html lang='vi'><head><meta charset='UTF-8'>"
-          "<meta name='viewport' "
-          "content='width=device-width,initial-scale=1.0'>"
-          "<title>Lỗi - ESP32 Clock</title>"
-          "<style>body{font-family:sans-serif;background:#f4f4f9;display:flex;"
-          "justify-content:center;align-items:center;height:100vh;margin:0;"
-          "padding:20px}"
-          ".card{background:#fff;padding:30px;border-radius:12px;box-shadow:0 "
-          "4px 10px rgba(0,0,0,0.1);"
-          "max-width:500px;text-align:center}h1{color:#dc3545;margin-top:0}p{"
-          "color:#333;line-height:1.6}"
-          "code{background:#f8f9fa;padding:8px "
-          "12px;border-radius:4px;display:block;margin:15px 0;"
-          "font-family:monospace;color:#007bff;font-size:0.95rem}</style></"
-          "head><body>"
-          "<div class='card'><h1>⚠️ Lỗi Hệ Thống</h1>"
-          "<p>Chưa upload file giao diện web lên ESP32.</p>"
-          "<p><strong>Vui lòng chạy lệnh sau:</strong></p>"
-          "<code>pio run --target uploadfs</code>"
-          "<p style='margin-top:20px;font-size:0.9rem;color:#666'>"
-          "Sau khi chạy lệnh, hãy reset ESP32 và thử "
-          "lại.</p></div></body></html>";
-
-      AsyncWebServerResponse *response =
-          request->beginResponse(200, "text/html; charset=UTF-8", errorHtml);
-      response->addHeader("Cache-Control", "no-cache");
-      request->send(response);
-      return;
+        request->send(500, "text/html; charset=UTF-8", errorHtml);
+        return;
     }
 
-    String html = file.readString();
-    file.close();
-
-    Serial.printf("Sending HTML (%d bytes)\n", html.length());
-
-    // Send with explicit headers
     AsyncWebServerResponse *response =
-        request->beginResponse(200, "text/html; charset=UTF-8", html);
-    response->addHeader("Cache-Control", "no-cache");
-    response->addHeader("Connection", "close");
-    request->send(response);
+        request->beginResponse(SPIFFS, "/index.html", "text/html; charset=UTF-8");
 
-    Serial.println("Response sent!");
-  });
+    response->addHeader("Cache-Control", "no-cache");
+    request->send(response);
+});
 
   // Also serve at /index.html explicitly
   // server->on("/index.html", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -503,9 +478,10 @@ void setupWebServer() {
           response->addHeader("Connection", "close");
           request->send(response);
 
-          // Restart ESP32 after 2 seconds
-          delay(2000);
-          ESP.restart();
+// Restart ESP32 after 2 seconds without blocking async web handler
+restartTicker.once(2, []() {
+    ESP.restart();
+});
         } else {
           Serial.println("❌ Failed to save configuration");
           Serial.println("═══════════════════════════════════════\n");

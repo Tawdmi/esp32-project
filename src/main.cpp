@@ -16,6 +16,18 @@ ConfigData deviceConfig;
 
 bool isConfigMode = false; // Flag to indicate if in AP config mode
 
+String weatherApiUrl = "";
+
+static unsigned long lastRTCSync = 0;
+static unsigned long lastOfflineLog = 0;
+static unsigned long lastNtpFailLog = 0;
+
+static bool rtcSyncedOnceAfterBoot = false;
+static bool forceRTCSync = true;
+static bool lastWiFiState = false;
+
+static const unsigned long RTC_SYNC_INTERVAL = 3600000UL; // 1 giờ
+
 // Lunar calendar variables
 int lunarDay = 0;
 int lunarMonth = 0;
@@ -27,6 +39,90 @@ int lastCalculatedDay = -1; // Cache: chỉ tính lại khi sang ngày mới
 // Lunar calendar implementation moved to lunar_calendar.cpp
 // WiFi connection moved to wifi_manager.cpp
 // Weather fetching moved to weather.cpp
+
+void buildWeatherApiUrl() {
+    weatherApiUrl = "https://api.open-meteo.com/v1/forecast?latitude=";
+    weatherApiUrl += String(deviceConfig.latitude, 4);
+    weatherApiUrl += "&longitude=";
+    weatherApiUrl += String(deviceConfig.longitude, 4);
+    weatherApiUrl += "&current=temperature_2m,relative_humidity_2m";
+
+    Serial.println("Weather API: " + weatherApiUrl);
+}
+
+void ensureWeatherStarted() {
+    if (weatherApiUrl.length() == 0) {
+        return;
+    }
+
+    if (WiFi.status() != WL_CONNECTED) {
+        return;
+    }
+
+    if (!isWeatherStarted()) {
+        initWeather(weatherApiUrl);
+    }
+}
+
+bool getBestTime(struct tm& timeinfo) {
+    bool wifiOk = WiFi.status() == WL_CONNECTED;
+
+    // Phát hiện WiFi vừa kết nối lại
+    if (wifiOk && !lastWiFiState) {
+        Serial.println("WiFi connected/reconnected, force RTC sync when NTP is valid");
+        forceRTCSync = true;
+    }
+
+    lastWiFiState = wifiOk;
+
+    if (wifiOk) {
+        if (getLocalTime(&timeinfo, 50)) {
+            int year = timeinfo.tm_year + 1900;
+
+            // Chỉ tin NTP nếu năm hợp lệ
+            if (year >= 2024 && year <= 2099) {
+                bool needSyncRTC =
+                    forceRTCSync ||
+                    !rtcSyncedOnceAfterBoot ||
+                    (millis() - lastRTCSync >= RTC_SYNC_INTERVAL);
+
+                if (needSyncRTC) {
+                    Serial.println("NTP time valid, syncing RTC now...");
+
+                    if (syncRTCFromNTP(timeinfo)) {
+                        rtcSyncedOnceAfterBoot = true;
+                        forceRTCSync = false;
+                        lastRTCSync = millis();
+                        Serial.println("RTC sync OK");
+                    } else {
+                        Serial.println("RTC sync FAILED");
+                    }
+                }
+
+                return true;
+            }
+
+            Serial.printf("NTP time invalid year: %d\n", year);
+        }
+
+        if (millis() - lastNtpFailLog > 10000UL) {
+            Serial.println("NTP unavailable, fallback to RTC");
+            lastNtpFailLog = millis();
+        }
+    }
+
+    // Không có WiFi hoặc NTP chưa sẵn sàng -> fallback RTC
+    if (getRTCTime(timeinfo)) {
+        if (!wifiOk && millis() - lastOfflineLog > 10000UL) {
+            Serial.println("WiFi offline, using RTC time");
+            lastOfflineLog = millis();
+        }
+
+        return true;
+    }
+
+    return false;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -58,6 +154,10 @@ void setup() {
     dma_display->setCursor(2, 14);
     dma_display->print("MODE");
     dma_display->setCursor(2, 24);
+
+    // Double buffer: push CONFIG screen after drawing is complete
+    commitDisplayFrame();
+
     delay(1000);
 
     // Setup AP and web server
@@ -75,40 +175,20 @@ void setup() {
 
     isConfigMode = false;
 
-    // Build weather API URL from stored coordinates
-    String weatherApiUrl = "https://api.open-meteo.com/v1/forecast?latitude=";
-    weatherApiUrl += String(deviceConfig.latitude, 4);
-    weatherApiUrl += "&longitude=";
-    weatherApiUrl += String(deviceConfig.longitude, 4);
-    weatherApiUrl += "&current=temperature_2m,relative_humidity_2m";
-    Serial.println("Weather API: " + weatherApiUrl);
+// Build weather API URL from stored coordinates
+buildWeatherApiUrl();
 
-    // Connect to WiFi
-    connectWiFi(deviceConfig);
+// Initialize RTC first, because clock must work even without WiFi
+initRTC();
 
-    // Initialize RTC
-    initRTC();
-    
-    // Initialize indoor sensor
-    initIndoorSensor();
-    
-    // Start indoor sensor background task (always, regardless of WiFi)
-    startIndoorSensorTask();
-    
-    // Initialize weather system
-    if (WiFi.status() == WL_CONNECTED) {
-      initWeather(weatherApiUrl);
-      
-      // Sync RTC from NTP (with timeout to prevent blocking)
-      Serial.println("Syncing time from NTP...");
-      struct tm timeinfo;
-      if (getLocalTime(&timeinfo, 5000)) { // 5 second timeout
-        syncRTCFromNTP(timeinfo);
-        Serial.println("RTC synced from NTP successfully");
-      } else {
-        Serial.println("NTP sync timeout, will retry later");
-      }
-    }
+// Initialize indoor sensor
+initIndoorSensor();
+startIndoorSensorTask();
+
+// Start WiFi non-blocking
+beginWiFi(deviceConfig);
+
+// NTP will be configured when WiFi is connected inside handleWiFiReconnect()
     
     // Apply initial brightness from configuration
     Serial.printf("\n>>> Applying Initial Brightness: %d%% <<<\n", deviceConfig.brightness);
@@ -184,6 +264,9 @@ void loop() {
       dma_display->setCursor(currentX, 24);
       dma_display->setTextColor(ipColor);
       dma_display->print("1");
+
+      // Double buffer: push config-mode frame only after drawing is complete
+      commitDisplayFrame();
     }
 
     handleDNS(); // Process DNS requests for captive portal
@@ -191,69 +274,14 @@ void loop() {
     return;
   }
 
-  // Normal operation mode - but check WiFi first
-  // If WiFi is disconnected, try to reconnect
-  if (WiFi.status() != WL_CONNECTED) {
-    static unsigned long lastReconnectAttempt = 0;
-    unsigned long now = millis();
-    
-    // Try to reconnect every 5 seconds
-    if (now - lastReconnectAttempt > 5000) {
-      lastReconnectAttempt = now;
-      Serial.println("WiFi disconnected, attempting to reconnect...");
-      connectWiFi(deviceConfig);
-    }
-    
-    // Show "No WiFi" message while waiting
-    dma_display->clearScreen();
-    dma_display->setTextSize(1);
-    dma_display->setCursor(2, 4);
-    dma_display->setTextColor(dma_display->color565(255, 100, 0));
-    dma_display->print("No WiFi");
-    dma_display->setCursor(2, 14);
-    dma_display->print("Press");
-    dma_display->setCursor(2, 24);
-    dma_display->print("BOOT");
-    
-    delay(100);
-    return; // Skip rest of loop until WiFi is connected
-  }
+// WiFi reconnect chạy nền, không được chặn đồng hồ
+handleWiFiReconnect(deviceConfig);
+
+// Nếu WiFi đã có lại thì đảm bảo weather task được chạy
+ensureWeatherStarted();
   
-  // Get time from NTP or RTC fallback
-  struct tm timeinfo;
-  bool hasTime;
-  static unsigned long lastRTCSync = 0;
-  
-  if (WiFi.status() == WL_CONNECTED) {
-    // Try to get NTP time with a short timeout to avoid blocking the display loop
-    hasTime = getLocalTime(&timeinfo, 100);
-    
-    if (hasTime) {
-      // Sync RTC from NTP every hour
-      if (millis() - lastRTCSync > 3600000) {
-        syncRTCFromNTP(timeinfo);
-        lastRTCSync = millis();
-      }
-    } else {
-      // WiFi connected but NTP not synced yet - fallback to RTC
-      hasTime = getRTCTime(timeinfo);
-      static unsigned long lastNtpFailPrint = 0;
-      if (hasTime && millis() - lastNtpFailPrint > 10000) {
-        Serial.println("NTP failed (WiFi connected), using RTC");
-        lastNtpFailPrint = millis();
-      }
-    }
-  } else {
-    // WiFi down - use RTC as fallback
-    hasTime = getRTCTime(timeinfo);
-    if (hasTime) {
-      static unsigned long lastOfflinePrint = 0;
-      if (millis() - lastOfflinePrint > 10000) {
-        Serial.println("Using RTC time (WiFi offline)");
-        lastOfflinePrint = millis();
-      }
-    }
-  }
+struct tm timeinfo;
+bool hasTime = getBestTime(timeinfo);
 
   // Apply sleep mode logic if enabled
   if (deviceConfig.sleepEnabled && hasTime) {
@@ -304,6 +332,11 @@ void loop() {
           Serial.println("════════════════════════════════\n");
         }
         dma_display->clearScreen();
+        setDisplayBrightness(0);
+
+        // Double buffer: push blank/off frame before returning
+        commitDisplayFrame();
+
         delay(100);
         lastDebugPrint = millis();
         return; // Skip rendering
@@ -339,9 +372,8 @@ void loop() {
     setDisplayBrightness(deviceConfig.brightness);
   }
 
-  dma_display->clearScreen();
-
   if (hasTime) {
+    dma_display->clearScreen();
     // Phần vẽ đồng hồ (Giữ nguyên logic cũ của bạn)
     char hStr[3], mStr[3], sStr[3];
     sprintf(hStr, "%02d", timeinfo.tm_hour);
@@ -614,14 +646,35 @@ void loop() {
         currentX += 6;
       }
     }
+
+    // Double buffer: push the completed clock frame only once, after all modes are drawn
+    commitDisplayFrame();
+
   } else {
-    // No time available yet - WiFi connection is being handled by connectWiFi()
-    // Just wait a bit before next iteration
+    dma_display->clearScreen();
+    dma_display->setTextSize(1);
+
+    dma_display->setCursor(2, 4);
+    dma_display->setTextColor(dma_display->color565(255, 0, 0));
+    dma_display->print("NO TIME");
+
+    dma_display->setCursor(2, 14);
+    dma_display->print("Check RTC");
+
+    dma_display->setCursor(2, 24);
+    if (WiFi.status() == WL_CONNECTED) {
+      dma_display->print("NTP wait");
+    } else {
+      dma_display->print("WiFi off");
+    }
+
+    // Double buffer: push NO TIME screen after drawing all 3 lines
+    commitDisplayFrame();
+
     delay(100);
   }
 
   // Weather updates now handled by background task - no blocking calls here!
-
   globalHue += 1;
   delay(100);
 }
