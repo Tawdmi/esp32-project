@@ -55,7 +55,6 @@ Luân phiên hiển thị 4 chế độ:
 ### 🔄 Reset Về Chế Độ Cấu Hình
 
 - Sử dụng nút **BOOT** có sẵn trên board ESP32 (GPIO 0).
-- Nhấn một lần để xóa cấu hình và khởi động lại.
 - Tự động chuyển sang AP Mode để cấu hình lại.
 
 ## ✅ Checklist Tính Năng Đã Hoàn Thành
@@ -155,7 +154,6 @@ Danh sách linh kiện - phần cứng sử dụng: [Google Sheet](https://docs.
 #### 4. Nút Reset
 
 - Sử dụng nút **BOOT** có sẵn trên board ESP32 (GPIO 0)
-- Nhấn một lần để reset về chế độ cấu hình
 
 > [!CAUTION]
 > **KHÔNG** cấp nguồn cho LED Matrix từ ESP32! LED Matrix cần nguồn 5V riêng biệt với dòng điện lớn (2-4A). ESP32 chỉ cung cấp tín hiệu điều khiển.
