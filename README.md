@@ -45,7 +45,7 @@ Luân phiên hiển thị 4 chế độ:
 - Giao diện web thân thiện để cấu hình WiFi.
 - Chọn thành phố từ danh sách có sẵn (Hà Nội, TP.HCM, Đà Nẵng, v.v.).
 - Tự động điền tọa độ GPS khi chọn thành phố.
-- **Điều chỉnh độ sáng màn hình** (10-100%) qua slider.
+- **Điều chỉnh độ sáng màn hình** (1-100%) qua slider.
 - **Cấu hình chế độ ngủ**:
   - Bật/tắt chế độ ngủ
   - Chọn giờ bắt đầu và kết thúc (hỗ trợ qua đêm, vd: 22:00 - 07:00)
